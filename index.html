@@ -1,0 +1,1026 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PITCHPULSE | Premier League & Arsenal FC Analytics</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            obsidian: '#0A0A0C',
+            surface: '#121216',
+            surfaceElevated: '#1A1A20',
+            borderDark: '#262630',
+            arsenal: '#EF0107',
+            arsenalBright: '#FF2A32',
+            emeraldPulse: '#00E676',
+            amberWarn: '#FFB300',
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    body {
+      background-color: #0A0A0C;
+      color: #F4F4F5;
+      font-family: 'Inter', sans-serif;
+      overflow-x: hidden;
+    }
+
+    /* Subtle scrollbar for dark theme */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0A0A0C;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #262630;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #3F3F4E;
+    }
+
+    /* Pulse animation for live dot */
+    @keyframes livePulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(1.25); }
+    }
+    .live-dot {
+      animation: livePulse 1.8s infinite ease-in-out;
+    }
+
+    /* Tab transition */
+    .tab-panel {
+      animation: fadeSlide 0.25s ease-out;
+    }
+    @keyframes fadeSlide {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Subtle card hover glow */
+    .stat-card {
+      transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+    .stat-card:hover {
+      transform: translateY(-2px);
+      border-color: rgba(239, 1, 7, 0.45);
+      box-shadow: 0 8px 24px -10px rgba(239, 1, 7, 0.25);
+    }
+
+    /* Custom table sort header */
+    th.sortable {
+      cursor: pointer;
+      user-select: none;
+    }
+    th.sortable:hover {
+      color: #FFFFFF;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Top Navigation Bar -->
+  <header class="sticky top-0 z-40 bg-obsidian/90 backdrop-blur-md border-b border-borderDark">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex flex-wrap items-center justify-between gap-3 py-3">
+        <!-- Brand & Live Badge -->
+        <div class="flex items-center gap-3">
+          <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-arsenal to-red-900 flex items-center justify-center shadow-lg shadow-red-900/30 border border-red-500/30">
+            <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M3 12h4l3-7 4 14 3-7h4" />
+            </svg>
+          </div>
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="font-extrabold tracking-tight text-lg text-white">PITCH<span class="text-arsenalBright">PULSE</span></span>
+              <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emeraldPulse/10 text-emeraldPulse border border-emeraldPulse/25">
+                <span class="w-1.5 h-1.5 rounded-full bg-emeraldPulse live-dot"></span>
+                DEMO LIVE
+              </span>
+            </div>
+            <p class="text-[11px] text-zinc-400">Premier League Analytics • Arsenal FC Focus</p>
+          </div>
+        </div>
+
+        <!-- Global Search Input -->
+        <div class="relative flex-1 max-w-xs hidden md:block">
+          <svg class="w-4 h-4 text-zinc-400 absolute left-3 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z" />
+          </svg>
+          <input
+            id="globalSearch"
+            type="text"
+            placeholder="Search player or club..."
+            class="w-full bg-surface border border-borderDark rounded-xl pl-9 pr-3 py-2 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-arsenal transition"
+          />
+        </div>
+
+        <!-- Navigation Tabs -->
+        <nav class="flex items-center gap-1 bg-surface border border-borderDark rounded-xl p-1 overflow-x-auto max-w-full">
+          <button data-tab="overview" class="nav-tab px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition whitespace-nowrap bg-arsenal text-white shadow-sm">
+            Overview
+          </button>
+          <button data-tab="players" class="nav-tab px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition whitespace-nowrap text-zinc-400 hover:text-white">
+            Players
+          </button>
+          <button data-tab="h2h" class="nav-tab px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition whitespace-nowrap text-zinc-400 hover:text-white">
+            Head-to-Head
+          </button>
+          <button data-tab="injuries" class="nav-tab px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition whitespace-nowrap text-zinc-400 hover:text-white">
+            Matches &amp; Injuries
+          </button>
+        </nav>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+    <!-- Disclaimer Banner -->
+    <div class="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 rounded-xl bg-surface border border-borderDark text-xs text-zinc-400">
+      <div class="flex items-center gap-2">
+        <span class="w-2 h-2 rounded-full bg-amberWarn"></span>
+        <span><strong class="text-zinc-200">Portfolio Demo Mode:</strong> All match scores, xG metrics, player ratings, and injury timelines are simulated Premier League data.</span>
+      </div>
+      <span class="font-mono text-[11px] text-zinc-500">Season 2026/27 • Matchweek 16</span>
+    </div>
+
+    <!-- Top KPI Summary Row -->
+    <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <!-- KPI 1: Team Form -->
+      <div class="stat-card bg-surface border border-borderDark rounded-2xl p-5 flex flex-col justify-between">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold uppercase tracking-wider text-zinc-400">Arsenal Form</span>
+          <span class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-emeraldPulse/10 text-emeraldPulse border border-emeraldPulse/20">+13 pts</span>
+        </div>
+        <div class="flex items-center gap-2 my-3">
+          <span class="w-8 h-8 rounded-lg bg-emeraldPulse/15 border border-emeraldPulse/30 text-emeraldPulse font-mono font-bold text-xs flex items-center justify-center">W</span>
+          <span class="w-8 h-8 rounded-lg bg-emeraldPulse/15 border border-emeraldPulse/30 text-emeraldPulse font-mono font-bold text-xs flex items-center justify-center">W</span>
+          <span class="w-8 h-8 rounded-lg bg-amberWarn/15 border border-amberWarn/30 text-amberWarn font-mono font-bold text-xs flex items-center justify-center">D</span>
+          <span class="w-8 h-8 rounded-lg bg-emeraldPulse/15 border border-emeraldPulse/30 text-emeraldPulse font-mono font-bold text-xs flex items-center justify-center">W</span>
+          <span class="w-8 h-8 rounded-lg bg-emeraldPulse/15 border border-emeraldPulse/30 text-emeraldPulse font-mono font-bold text-xs flex items-center justify-center">W</span>
+        </div>
+        <p class="text-xs text-zinc-400">Last 5 Premier League fixtures</p>
+      </div>
+
+      <!-- KPI 2: Goals / xG Diff -->
+      <div class="stat-card bg-surface border border-borderDark rounded-2xl p-5 flex flex-col justify-between">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold uppercase tracking-wider text-zinc-400">Goals / xG Diff</span>
+          <span class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-emeraldPulse/10 text-emeraldPulse border border-emeraldPulse/20">+4.8 vs xG</span>
+        </div>
+        <div class="flex items-baseline gap-2 my-2">
+          <span class="text-3xl font-extrabold font-mono text-white">34</span>
+          <span class="text-sm font-mono text-zinc-400">/ 29.2 xG</span>
+        </div>
+        <div class="w-full h-1.5 bg-surfaceElevated rounded-full overflow-hidden">
+          <div class="h-full bg-gradient-to-r from-arsenal to-emeraldPulse rounded-full" style="width: 82%"></div>
+        </div>
+        <p class="text-xs text-zinc-400 mt-2">2.13 goals per match average</p>
+      </div>
+
+      <!-- KPI 3: Clean Sheets -->
+      <div class="stat-card bg-surface border border-borderDark rounded-2xl p-5 flex flex-col justify-between">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold uppercase tracking-wider text-zinc-400">Clean Sheets</span>
+          <span class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-arsenal/15 text-arsenalBright border border-arsenal/30">1st in PL</span>
+        </div>
+        <div class="flex items-baseline gap-2 my-2">
+          <span class="text-3xl font-extrabold font-mono text-white">9</span>
+          <span class="text-sm font-mono text-zinc-400">of 16</span>
+        </div>
+        <div class="w-full h-1.5 bg-surfaceElevated rounded-full overflow-hidden">
+          <div class="h-full bg-arsenal rounded-full" style="width: 56%"></div>
+        </div>
+        <p class="text-xs text-zinc-400 mt-2">0.69 goals conceded per 90</p>
+      </div>
+
+      <!-- KPI 4: Squad Availability -->
+      <div class="stat-card bg-surface border border-borderDark rounded-2xl p-5 flex flex-col justify-between">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold uppercase tracking-wider text-zinc-400">Squad Availability</span>
+          <span class="text-[11px] font-medium px-2 py-0.5 rounded-full bg-amberWarn/15 text-amberWarn border border-amberWarn/30">3 Flagged</span>
+        </div>
+        <div class="flex items-baseline gap-2 my-2">
+          <span class="text-3xl font-extrabold font-mono text-white">88%</span>
+          <span class="text-sm font-mono text-zinc-400">22 / 25 fit</span>
+        </div>
+        <div class="w-full h-1.5 bg-surfaceElevated rounded-full overflow-hidden">
+          <div class="h-full bg-amberWarn rounded-full" style="width: 88%"></div>
+        </div>
+        <p class="text-xs text-zinc-400 mt-2">2 injured • 1 doubtful for MW17</p>
+      </div>
+    </section>
+
+    <!-- Live / Recent Match Center Ticker -->
+    <section class="bg-surface border border-borderDark rounded-2xl p-4">
+      <div class="flex items-center justify-between mb-3">
+        <div class="flex items-center gap-2">
+          <span class="w-2 h-2 rounded-full bg-arsenalBright live-dot"></span>
+          <h2 class="text-sm font-bold text-white uppercase tracking-wider">Match Center Ticker</h2>
+        </div>
+        <span class="text-xs text-zinc-400">Click any fixture for match stats</span>
+      </div>
+      <div id="matchTicker" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        <!-- Populated via JS -->
+      </div>
+    </section>
+
+    <!-- ==================== TAB: OVERVIEW ==================== -->
+    <section id="tab-overview" class="tab-panel space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <!-- xG vs Actual Goals Trend Chart -->
+        <div class="lg:col-span-2 bg-surface border border-borderDark rounded-2xl p-5">
+          <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+            <div>
+              <h3 class="text-base font-bold text-white">xG vs. Actual Goals Trend</h3>
+              <p class="text-xs text-zinc-400">Arsenal FC cumulative performance across Matchweeks 1–16</p>
+            </div>
+            <div class="flex items-center gap-1 bg-surfaceElevated border border-borderDark rounded-lg p-1">
+              <button data-xg-filter="all" class="xg-filter-btn px-2.5 py-1 rounded-md text-xs font-medium bg-arsenal text-white transition">All Games</button>
+              <button data-xg-filter="home" class="xg-filter-btn px-2.5 py-1 rounded-md text-xs font-medium text-zinc-400 hover:text-white transition">Home</button>
+              <button data-xg-filter="away" class="xg-filter-btn px-2.5 py-1 rounded-md text-xs font-medium text-zinc-400 hover:text-white transition">Away</button>
+            </div>
+          </div>
+          <div class="relative h-64 sm:h-72">
+            <canvas id="xgTrendChart"></canvas>
+          </div>
+        </div>
+
+        <!-- Squad Availability & Fatigue Risk Doughnut -->
+        <div class="bg-surface border border-borderDark rounded-2xl p-5 flex flex-col">
+          <div class="mb-4">
+            <h3 class="text-base font-bold text-white">Squad Availability &amp; Load</h3>
+            <p class="text-xs text-zinc-400">Current fitness &amp; minutes fatigue split</p>
+          </div>
+          <div class="relative flex-1 min-h-[220px] flex items-center justify-center">
+            <canvas id="loadChart"></canvas>
+          </div>
+          <div class="grid grid-cols-3 gap-2 mt-4 pt-3 border-t border-borderDark text-center">
+            <div>
+              <p class="text-lg font-mono font-bold text-emeraldPulse">18</p>
+              <p class="text-[11px] text-zinc-400">Fully Fit</p>
+            </div>
+            <div>
+              <p class="text-lg font-mono font-bold text-amberWarn">4</p>
+              <p class="text-[11px] text-zinc-400">Load Risk</p>
+            </div>
+            <div>
+              <p class="text-lg font-mono font-bold text-arsenalBright">3</p>
+              <p class="text-[11px] text-zinc-400">Out/Doubt</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Attacking Zone Breakdown & Quick Spotlight -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div class="bg-surface border border-borderDark rounded-2xl p-5">
+          <div class="mb-4">
+            <h3 class="text-base font-bold text-white">Attacking Pitch Zone Breakdown</h3>
+            <p class="text-xs text-zinc-400">Arsenal shot &amp; chance creation distribution (%)</p>
+          </div>
+          <div class="relative h-64">
+            <canvas id="zoneChart"></canvas>
+          </div>
+        </div>
+
+        <!-- Arsenal Spotlight Card -->
+        <div class="bg-gradient-to-br from-surface via-surface to-red-950/25 border border-borderDark rounded-2xl p-5 flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between mb-4">
+              <span class="text-xs font-semibold uppercase tracking-wider text-arsenalBright">Player of the Month Spotlight</span>
+              <span class="px-2.5 py-0.5 rounded-full text-xs font-mono font-bold bg-emeraldPulse/15 text-emeraldPulse border border-emeraldPulse/30">8.4 Rating</span>
+            </div>
+            <div class="flex items-center gap-4">
+              <div class="w-16 h-16 rounded-2xl bg-arsenal/20 border border-arsenal/40 flex items-center justify-center font-extrabold text-xl text-white">
+                BS7
+              </div>
+              <div>
+                <h4 class="text-xl font-bold text-white">Bukayo Saka</h4>
+                <p class="text-sm text-zinc-400">Arsenal FC • Right Winger (RW)</p>
+                <div class="flex items-center gap-2 mt-1">
+                  <span class="text-[11px] px-2 py-0.5 rounded-full bg-surfaceElevated text-zinc-300 border border-borderDark">16 Apps</span>
+                  <span class="text-[11px] px-2 py-0.5 rounded-full bg-surfaceElevated text-emeraldPulse border border-emeraldPulse/25">Fit</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-4 gap-3 mt-6">
+            <div class="bg-surfaceElevated/80 border border-borderDark rounded-xl p-3 text-center">
+              <p class="text-lg font-mono font-bold text-white">9</p>
+              <p class="text-[11px] text-zinc-400">Goals</p>
+            </div>
+            <div class="bg-surfaceElevated/80 border border-borderDark rounded-xl p-3 text-center">
+              <p class="text-lg font-mono font-bold text-white">8</p>
+              <p class="text-[11px] text-zinc-400">Assists</p>
+            </div>
+            <div class="bg-surfaceElevated/80 border border-borderDark rounded-xl p-3 text-center">
+              <p class="text-lg font-mono font-bold text-emeraldPulse">7.6</p>
+              <p class="text-[11px] text-zinc-400">xG</p>
+            </div>
+            <div class="bg-surfaceElevated/80 border border-borderDark rounded-xl p-3 text-center">
+              <p class="text-lg font-mono font-bold text-arsenalBright">3.4</p>
+              <p class="text-[11px] text-zinc-400">KP/90</p>
+            </div>
+          </div>
+
+          <button id="spotlightCompareBtn" class="mt-5 w-full py-2.5 rounded-xl bg-arsenal hover:bg-arsenalBright text-white font-semibold text-sm transition shadow-lg shadow-red-900/30">
+            Compare Saka vs. Salah in Head-to-Head →
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB: PLAYERS ==================== -->
+    <section id="tab-players" class="tab-panel hidden space-y-4">
+      <div class="bg-surface border border-borderDark rounded-2xl p-5">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+          <div>
+            <h3 class="text-base font-bold text-white">Premier League Star Roster</h3>
+            <p class="text-xs text-zinc-400">Click column headers to sort • Filter by club or search</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <input
+              id="playerSearch"
+              type="text"
+              placeholder="Filter player..."
+              class="bg-surfaceElevated border border-borderDark rounded-xl px-3 py-1.5 text-sm text-white placeholder-zinc-500 focus:outline-none focus:border-arsenal transition"
+            />
+            <select
+              id="clubFilter"
+              class="bg-surfaceElevated border border-borderDark rounded-xl px-3 py-1.5 text-sm text-white focus:outline-none focus:border-arsenal transition"
+            >
+              <option value="all">All Clubs</option>
+              <option value="Arsenal">Arsenal</option>
+              <option value="Liverpool">Liverpool</option>
+              <option value="Man City">Man City</option>
+              <option value="Chelsea">Chelsea</option>
+              <option value="Man United">Man United</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="border-b border-borderDark text-[11px] font-semibold uppercase tracking-wider text-zinc-400">
+                <th class="sortable py-3 px-3" data-sort="name">Player ↕</th>
+                <th class="sortable py-3 px-3" data-sort="club">Club ↕</th>
+                <th class="sortable py-3 px-3" data-sort="pos">Pos ↕</th>
+                <th class="sortable py-3 px-3 text-right" data-sort="apps">Apps ↕</th>
+                <th class="sortable py-3 px-3 text-right" data-sort="goals">Goals ↕</th>
+                <th class="sortable py-3 px-3 text-right" data-sort="assists">Assists ↕</th>
+                <th class="sortable py-3 px-3 text-right" data-sort="xg">xG ↕</th>
+                <th class="sortable py-3 px-3 text-center" data-sort="rating">Rating ↕</th>
+                <th class="sortable py-3 px-3 text-center" data-sort="status">Status ↕</th>
+              </tr>
+            </thead>
+            <tbody id="playersTableBody" class="divide-y divide-borderDark/60 text-sm">
+              <!-- Populated via JS -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB: HEAD-TO-HEAD ==================== -->
+    <section id="tab-h2h" class="tab-panel hidden space-y-6">
+      <div class="bg-surface border border-borderDark rounded-2xl p-5">
+        <div class="flex flex-wrap items-center justify-between gap-4 mb-6">
+          <div>
+            <h3 class="text-base font-bold text-white">Head-to-Head Player Comparison</h3>
+            <p class="text-xs text-zinc-400">Select any two Premier League stars to compare attributes &amp; output</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-3">
+            <select id="h2hPlayerA" class="bg-surfaceElevated border border-arsenal/50 rounded-xl px-3 py-2 text-sm text-white font-medium focus:outline-none focus:border-arsenal"></select>
+            <span class="text-xs font-bold text-zinc-500 uppercase">VS</span>
+            <select id="h2hPlayerB" class="bg-surfaceElevated border border-emeraldPulse/50 rounded-xl px-3 py-2 text-sm text-white font-medium focus:outline-none focus:border-emeraldPulse"></select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 items-center">
+          <!-- Side-by-side stat bars -->
+          <div id="h2hBars" class="space-y-4">
+            <!-- Populated via JS -->
+          </div>
+          <!-- Radar Chart -->
+          <div class="relative h-72 sm:h-80">
+            <canvas id="h2hRadarChart"></canvas>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB: MATCHES & INJURIES ==================== -->
+    <section id="tab-injuries" class="tab-panel hidden space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <!-- Injury & Recovery Tracker -->
+        <div class="bg-surface border border-borderDark rounded-2xl p-5">
+          <div class="flex items-center justify-between mb-4">
+            <div>
+              <h3 class="text-base font-bold text-white">Injury &amp; Recovery Tracker</h3>
+              <p class="text-xs text-zinc-400">Flagged players, expected return &amp; rehab progress</p>
+            </div>
+            <span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-amberWarn/15 text-amberWarn border border-amberWarn/30">Active List</span>
+          </div>
+          <div id="injuryList" class="space-y-4">
+            <!-- Populated via JS -->
+          </div>
+        </div>
+
+        <!-- Upcoming Key Fixtures -->
+        <div class="bg-surface border border-borderDark rounded-2xl p-5">
+          <div class="mb-4">
+            <h3 class="text-base font-bold text-white">Upcoming Key Fixtures</h3>
+            <p class="text-xs text-zinc-400">Next Premier League highlights (EAT Timezone)</p>
+          </div>
+          <div id="upcomingFixtures" class="space-y-3">
+            <!-- Populated via JS -->
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Match Detail Modal -->
+  <div id="matchModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-sm p-4">
+    <div class="bg-surface border border-borderDark rounded-2xl max-w-md w-full p-6 shadow-2xl relative">
+      <button id="closeMatchModal" class="absolute top-4 right-4 text-zinc-400 hover:text-white transition">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+        </svg>
+      </button>
+      <div id="matchModalContent">
+        <!-- Populated via JS -->
+      </div>
+    </div>
+  </div>
+
+  <!-- Footer -->
+  <footer class="border-t border-borderDark py-4 text-center text-xs text-zinc-500">
+    PITCHPULSE Portfolio Showcase • Built with Tailwind CSS &amp; Chart.js • Simulated Premier League Data
+  </footer>
+
+  <script>
+    // ==================== DATA (SIMULATED DEMO DATA) ====================
+    const playersData = [
+      {
+        id: 'saka', name: 'Bukayo Saka', club: 'Arsenal', pos: 'RW', apps: 16, goals: 9, assists: 8, xg: 7.6, rating: 8.4, status: 'Fit',
+        attrs: { Pace: 88, Passing: 85, Defense: 62, Shooting: 84, Physicality: 76, Form: 92 }
+      },
+      {
+        id: 'saliba', name: 'William Saliba', club: 'Arsenal', pos: 'CB', apps: 16, goals: 1, assists: 0, xg: 0.9, rating: 8.1, status: 'Fit',
+        attrs: { Pace: 82, Passing: 79, Defense: 91, Shooting: 45, Physicality: 88, Form: 88 }
+      },
+      {
+        id: 'odegaard', name: 'Martin Ødegaard', club: 'Arsenal', pos: 'CAM', apps: 14, goals: 5, assists: 7, xg: 4.8, rating: 8.2, status: 'Doubtful',
+        attrs: { Pace: 76, Passing: 92, Defense: 58, Shooting: 79, Physicality: 68, Form: 84 }
+      },
+      {
+        id: 'rice', name: 'Declan Rice', club: 'Arsenal', pos: 'CM', apps: 16, goals: 3, assists: 4, xg: 2.7, rating: 8.0, status: 'Fit',
+        attrs: { Pace: 78, Passing: 86, Defense: 87, Shooting: 72, Physicality: 89, Form: 85 }
+      },
+      {
+        id: 'gabriel', name: 'Gabriel Magalhães', club: 'Arsenal', pos: 'CB', apps: 15, goals: 3, assists: 1, xg: 2.2, rating: 7.9, status: 'Fit',
+        attrs: { Pace: 74, Passing: 72, Defense: 89, Shooting: 56, Physicality: 91, Form: 83 }
+      },
+      {
+        id: 'salah', name: 'Mohamed Salah', club: 'Liverpool', pos: 'RW', apps: 16, goals: 12, assists: 6, xg: 10.4, rating: 8.5, status: 'Fit',
+        attrs: { Pace: 90, Passing: 83, Defense: 48, Shooting: 91, Physicality: 75, Form: 93 }
+      },
+      {
+        id: 'haaland', name: 'Erling Haaland', club: 'Man City', pos: 'ST', apps: 16, goals: 14, assists: 2, xg: 13.1, rating: 8.3, status: 'Fit',
+        attrs: { Pace: 89, Passing: 68, Defense: 42, Shooting: 94, Physicality: 93, Form: 87 }
+      },
+      {
+        id: 'palmer', name: 'Cole Palmer', club: 'Chelsea', pos: 'CAM', apps: 15, goals: 10, assists: 6, xg: 8.2, rating: 8.2, status: 'Fit',
+        attrs: { Pace: 80, Passing: 88, Defense: 50, Shooting: 86, Physicality: 70, Form: 89 }
+      },
+      {
+        id: 'vandijk', name: 'Virgil van Dijk', club: 'Liverpool', pos: 'CB', apps: 16, goals: 2, assists: 1, xg: 1.5, rating: 8.1, status: 'Fit',
+        attrs: { Pace: 79, Passing: 82, Defense: 92, Shooting: 58, Physicality: 92, Form: 86 }
+      },
+      {
+        id: 'bruno', name: 'Bruno Fernandes', club: 'Man United', pos: 'CAM', apps: 15, goals: 5, assists: 6, xg: 5.4, rating: 7.7, status: 'Injured',
+        attrs: { Pace: 74, Passing: 90, Defense: 64, Shooting: 82, Physicality: 72, Form: 74 }
+      }
+    ];
+
+    const matchesData = [
+      {
+        id: 1, home: 'Arsenal', away: 'Liverpool', score: '2 - 1', status: 'FT', date: 'Dec 19',
+        possession: [56, 44], xg: ['2.14', '1.38'], shots: ['15', '10'], venue: 'Emirates Stadium'
+      },
+      {
+        id: 2, home: 'Man City', away: 'Arsenal', score: '1 - 1', status: 'FT', date: 'Dec 12',
+        possession: [61, 39], xg: ['1.42', '1.25'], shots: ['14', '9'], venue: 'Etihad Stadium'
+      },
+      {
+        id: 3, home: 'Chelsea', away: 'Spurs', score: '3 - 2', status: 'LIVE 78\'', date: 'Today',
+        possession: [53, 47], xg: ['2.60', '1.95'], shots: ['17', '13'], venue: 'Stamford Bridge'
+      },
+      {
+        id: 4, home: 'Arsenal', away: 'Everton', score: '3 - 0', status: 'FT', date: 'Dec 06',
+        possession: [68, 32], xg: ['2.88', '0.41'], shots: ['21', '4'], venue: 'Emirates Stadium'
+      }
+    ];
+
+    const injuriesData = [
+      { name: 'Martin Ødegaard', club: 'Arsenal', type: 'Ankle Sprain (Minor)', status: 'Doubtful', eta: 'Dec 26, 2026', progress: 82 },
+      { name: 'Bruno Fernandes', club: 'Man United', type: 'Hamstring Strain', status: 'Injured', eta: 'Jan 09, 2027', progress: 45 },
+      { name: 'Riccardo Calafiori', club: 'Arsenal', type: 'Knee Bruise', status: 'Injured', eta: 'Jan 04, 2027', progress: 60 },
+      { name: 'Ben White', club: 'Arsenal', type: 'Load Management', status: 'Doubtful', eta: 'Dec 23, 2026', progress: 90 }
+    ];
+
+    const upcomingData = [
+      { home: 'Crystal Palace', away: 'Arsenal', date: 'Sat, Dec 26 • 20:30 EAT', comp: 'Premier League' },
+      { home: 'Liverpool', away: 'Leicester City', date: 'Sat, Dec 26 • 23:00 EAT', comp: 'Premier League' },
+      { home: 'Arsenal', away: 'Ipswich Town', date: 'Tue, Dec 29 • 22:15 EAT', comp: 'Premier League' },
+      { home: 'Man City', away: 'Everton', date: 'Wed, Dec 30 • 19:30 EAT', comp: 'Premier League' }
+    ];
+
+    const xgSeries = {
+      all: {
+        labels: ['MW1', 'MW3', 'MW5', 'MW7', 'MW9', 'MW11', 'MW13', 'MW16'],
+        actual: [2, 6, 11, 15, 19, 24, 29, 34],
+        xg: [1.8, 5.4, 9.7, 13.5, 17.2, 21.4, 25.1, 29.2]
+      },
+      home: {
+        labels: ['MW1', 'MW3', 'MW5', 'MW7', 'MW9', 'MW11', 'MW13', 'MW16'],
+        actual: [2, 5, 8, 11, 14, 17, 20, 22],
+        xg: [1.6, 4.2, 6.8, 9.4, 11.9, 14.2, 16.8, 18.9]
+      },
+      away: {
+        labels: ['MW1', 'MW3', 'MW5', 'MW7', 'MW9', 'MW11', 'MW13', 'MW16'],
+        actual: [0, 1, 3, 4, 5, 7, 9, 12],
+        xg: [0.2, 1.2, 2.9, 4.1, 5.3, 7.2, 8.3, 10.3]
+      }
+    };
+
+    // ==================== STATE ====================
+    let currentSort = { key: 'rating', dir: 'desc' };
+    let xgChartInstance = null;
+    let h2hChartInstance = null;
+
+    // ==================== RENDER MATCH TICKER ====================
+    function renderMatchTicker() {
+      const container = document.getElementById('matchTicker');
+      container.innerHTML = matchesData.map(m => {
+        const isLive = m.status.includes('LIVE');
+        return `
+          <button onclick="openMatchModal(${m.id})" class="text-left bg-surfaceElevated hover:bg-zinc-800/80 border border-borderDark hover:border-arsenal/50 rounded-xl p-3.5 transition group">
+            <div class="flex items-center justify-between text-[11px] mb-2">
+              <span class="font-semibold ${isLive ? 'text-emeraldPulse' : 'text-zinc-400'} flex items-center gap-1.5">
+                ${isLive ? '<span class="w-1.5 h-1.5 rounded-full bg-emeraldPulse live-dot"></span>' : ''}
+                ${m.status}
+              </span>
+              <span class="text-zinc-500">${m.date}</span>
+            </div>
+            <div class="flex items-center justify-between font-bold text-sm text-white">
+              <span class="truncate ${m.home === 'Arsenal' ? 'text-arsenalBright' : ''}">${m.home}</span>
+              <span class="font-mono px-2 py-0.5 rounded bg-obsidian text-xs border border-borderDark">${m.score}</span>
+              <span class="truncate text-right ${m.away === 'Arsenal' ? 'text-arsenalBright' : ''}">${m.away}</span>
+            </div>
+            <div class="mt-3">
+              <div class="flex justify-between text-[10px] text-zinc-500 font-mono mb-1">
+                <span>${m.possession[0]}%</span>
+                <span>Possession</span>
+                <span>${m.possession[1]}%</span>
+              </div>
+              <div class="w-full h-1 bg-obsidian rounded-full overflow-hidden flex">
+                <div class="h-full bg-arsenal" style="width: ${m.possession[0]}%"></div>
+                <div class="h-full bg-zinc-500" style="width: ${m.possession[1]}%"></div>
+              </div>
+            </div>
+          </button>
+        `;
+      }).join('');
+    }
+
+    function openMatchModal(id) {
+      const m = matchesData.find(x => x.id === id);
+      if (!m) return;
+      const modal = document.getElementById('matchModal');
+      const content = document.getElementById('matchModalContent');
+      content.innerHTML = `
+        <div class="text-center mb-5">
+          <span class="inline-block px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-arsenal/15 text-arsenalBright border border-arsenal/30 mb-2">${m.status} • ${m.venue}</span>
+          <div class="flex items-center justify-center gap-4 text-xl font-extrabold text-white">
+            <span>${m.home}</span>
+            <span class="font-mono text-2xl px-3 py-1 rounded-xl bg-surfaceElevated border border-borderDark">${m.score}</span>
+            <span>${m.away}</span>
+          </div>
+        </div>
+        <div class="space-y-3 text-sm">
+          <div class="flex justify-between py-2 border-b border-borderDark">
+            <span class="font-mono font-bold text-white">${m.possession[0]}%</span>
+            <span class="text-zinc-400">Possession</span>
+            <span class="font-mono font-bold text-white">${m.possession[1]}%</span>
+          </div>
+          <div class="flex justify-between py-2 border-b border-borderDark">
+            <span class="font-mono font-bold text-emeraldPulse">${m.xg[0]}</span>
+            <span class="text-zinc-400">Expected Goals (xG)</span>
+            <span class="font-mono font-bold text-emeraldPulse">${m.xg[1]}</span>
+          </div>
+          <div class="flex justify-between py-2">
+            <span class="font-mono font-bold text-white">${m.shots[0]}</span>
+            <span class="text-zinc-400">Total Shots</span>
+            <span class="font-mono font-bold text-white">${m.shots[1]}</span>
+          </div>
+        </div>
+      `;
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    document.getElementById('closeMatchModal').addEventListener('click', () => {
+      const modal = document.getElementById('matchModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    });
+
+    // ==================== RENDER PLAYERS TABLE ====================
+    function getFilteredSortedPlayers() {
+      const query = (document.getElementById('playerSearch').value || document.getElementById('globalSearch').value || '').toLowerCase();
+      const club = document.getElementById('clubFilter').value;
+
+      return playersData
+        .filter(p => {
+          const matchesQuery = p.name.toLowerCase().includes(query) || p.club.toLowerCase().includes(query) || p.pos.toLowerCase().includes(query);
+          const matchesClub = club === 'all' || p.club === club;
+          return matchesQuery && matchesClub;
+        })
+        .sort((a, b) => {
+          const valA = a[currentSort.key];
+          const valB = b[currentSort.key];
+          if (typeof valA === 'string') {
+            return currentSort.dir === 'asc' ? valA.localeCompare(valB) : valB.localeCompare(valA);
+          }
+          return currentSort.dir === 'asc' ? valA - valB : valB - valA;
+        });
+    }
+
+    function renderPlayersTable() {
+      const tbody = document.getElementById('playersTableBody');
+      const rows = getFilteredSortedPlayers();
+      if (!rows.length) {
+        tbody.innerHTML = `<tr><td colspan="9" class="py-8 text-center text-zinc-500">No players match your filter.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = rows.map(p => {
+        const ratingColor = p.rating >= 8.2
+          ? 'bg-emeraldPulse/15 text-emeraldPulse border-emeraldPulse/30'
+          : p.rating >= 7.9
+            ? 'bg-sky-500/15 text-sky-400 border-sky-500/30'
+            : 'bg-amberWarn/15 text-amberWarn border-amberWarn/30';
+
+        const statusBadge = p.status === 'Fit'
+          ? 'bg-emeraldPulse/10 text-emeraldPulse border-emeraldPulse/25'
+          : p.status === 'Doubtful'
+            ? 'bg-amberWarn/15 text-amberWarn border-amberWarn/30'
+            : 'bg-arsenal/15 text-arsenalBright border-arsenal/30';
+
+        return `
+          <tr class="hover:bg-surfaceElevated/60 transition">
+            <td class="py-3 px-3 font-semibold text-white whitespace-nowrap">${p.name}</td>
+            <td class="py-3 px-3 whitespace-nowrap ${p.club === 'Arsenal' ? 'text-arsenalBright font-medium' : 'text-zinc-300'}">${p.club}</td>
+            <td class="py-3 px-3 font-mono text-xs text-zinc-400">${p.pos}</td>
+            <td class="py-3 px-3 text-right font-mono text-zinc-300">${p.apps}</td>
+            <td class="py-3 px-3 text-right font-mono font-bold text-white">${p.goals}</td>
+            <td class="py-3 px-3 text-right font-mono text-zinc-300">${p.assists}</td>
+            <td class="py-3 px-3 text-right font-mono text-emeraldPulse">${p.xg.toFixed(1)}</td>
+            <td class="py-3 px-3 text-center">
+              <span class="inline-block px-2 py-0.5 rounded-lg font-mono text-xs font-bold border ${ratingColor}">${p.rating.toFixed(1)}</span>
+            </td>
+            <td class="py-3 px-3 text-center">
+              <span class="inline-block px-2 py-0.5 rounded-full text-[11px] font-semibold border ${statusBadge}">${p.status}</span>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    // ==================== CHARTS ====================
+    function initCharts() {
+      Chart.defaults.color = '#A1A1AA';
+      Chart.defaults.borderColor = '#262630';
+      Chart.defaults.font.family = 'Inter, sans-serif';
+
+      // 1. xG Trend Line Chart
+      const xgCtx = document.getElementById('xgTrendChart').getContext('2d');
+      xgChartInstance = new Chart(xgCtx, {
+        type: 'line',
+        data: {
+          labels: xgSeries.all.labels,
+          datasets: [
+            {
+              label: 'Actual Goals',
+              data: xgSeries.all.actual,
+              borderColor: '#EF0107',
+              backgroundColor: 'rgba(239, 1, 7, 0.14)',
+              fill: true,
+              tension: 0.35,
+              pointRadius: 4,
+              pointBackgroundColor: '#FF2A32',
+              borderWidth: 2.5
+            },
+            {
+              label: 'Expected Goals (xG)',
+              data: xgSeries.all.xg,
+              borderColor: '#00E676',
+              backgroundColor: 'rgba(0, 230, 118, 0.06)',
+              fill: true,
+              tension: 0.35,
+              borderDash: [5, 5],
+              pointRadius: 3,
+              pointBackgroundColor: '#00E676',
+              borderWidth: 2
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { position: 'top', labels: { usePointStyle: true, boxWidth: 8 } }
+          },
+          scales: {
+            y: { beginAtZero: true, grid: { color: 'rgba(38, 38, 48, 0.7)' } },
+            x: { grid: { display: false } }
+          }
+        }
+      });
+
+      // 2. Squad Load Doughnut Chart
+      const loadCtx = document.getElementById('loadChart').getContext('2d');
+      new Chart(loadCtx, {
+        type: 'doughnut',
+        data: {
+          labels: ['Fully Fit', 'Load Risk', 'Injured / Doubtful'],
+          datasets: [{
+            data: [18, 4, 3],
+            backgroundColor: ['#00E676', '#FFB300', '#EF0107'],
+            borderColor: '#121216',
+            borderWidth: 4,
+            hoverOffset: 6
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          cutout: '72%',
+          plugins: {
+            legend: { display: false }
+          }
+        }
+      });
+
+      // 3. Pitch Zone Breakdown Bar Chart
+      const zoneCtx = document.getElementById('zoneChart').getContext('2d');
+      new Chart(zoneCtx, {
+        type: 'bar',
+        data: {
+          labels: ['Left Wing', 'Central Box', 'Edge of Box', 'Right Wing (Saka)', 'Set Pieces'],
+          datasets: [{
+            label: 'Shot / Chance Share (%)',
+            data: [20, 28, 12, 26, 14],
+            backgroundColor: ['#3F3F4E', '#00E676', '#52525B', '#EF0107', '#FFB300'],
+            borderRadius: 8
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: {
+            y: { beginAtZero: true, max: 35, ticks: { callback: v => v + '%' } },
+            x: { grid: { display: false } }
+          }
+        }
+      });
+    }
+
+    // ==================== HEAD-TO-HEAD ====================
+    function initH2H() {
+      const selA = document.getElementById('h2hPlayerA');
+      const selB = document.getElementById('h2hPlayerB');
+      const options = playersData.map(p => `<option value="${p.id}">${p.name} (${p.club})</option>`).join('');
+      selA.innerHTML = options;
+      selB.innerHTML = options;
+      selA.value = 'saka';
+      selB.value = 'salah';
+
+      selA.addEventListener('change', renderH2H);
+      selB.addEventListener('change', renderH2H);
+      renderH2H();
+    }
+
+    function renderH2H() {
+      const pA = playersData.find(p => p.id === document.getElementById('h2hPlayerA').value);
+      const pB = playersData.find(p => p.id === document.getElementById('h2hPlayerB').value);
+      if (!pA || !pB) return;
+
+      const labels = Object.keys(pA.attrs);
+      const valsA = labels.map(k => pA.attrs[k]);
+      const valsB = labels.map(k => pB.attrs[k]);
+
+      // Bars
+      document.getElementById('h2hBars').innerHTML = labels.map(k => {
+        const a = pA.attrs[k];
+        const b = pB.attrs[k];
+        return `
+          <div>
+            <div class="flex justify-between text-xs font-medium mb-1.5">
+              <span class="font-mono font-bold text-arsenalBright">${a}</span>
+              <span class="text-zinc-300 uppercase tracking-wider text-[11px]">${k}</span>
+              <span class="font-mono font-bold text-emeraldPulse">${b}</span>
+            </div>
+            <div class="grid grid-cols-2 gap-1.5 h-2">
+              <div class="bg-surfaceElevated rounded-full overflow-hidden flex justify-end">
+                <div class="h-full bg-arsenal rounded-full transition-all duration-300" style="width: ${a}%"></div>
+              </div>
+              <div class="bg-surfaceElevated rounded-full overflow-hidden">
+                <div class="h-full bg-emeraldPulse rounded-full transition-all duration-300" style="width: ${b}%"></div>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      // Radar Chart
+      const ctx = document.getElementById('h2hRadarChart').getContext('2d');
+      if (h2hChartInstance) h2hChartInstance.destroy();
+      h2hChartInstance = new Chart(ctx, {
+        type: 'radar',
+        data: {
+          labels,
+          datasets: [
+            {
+              label: pA.name,
+              data: valsA,
+              borderColor: '#EF0107',
+              backgroundColor: 'rgba(239, 1, 7, 0.2)',
+              pointBackgroundColor: '#FF2A32',
+              borderWidth: 2
+            },
+            {
+              label: pB.name,
+              data: valsB,
+              borderColor: '#00E676',
+              backgroundColor: 'rgba(0, 230, 118, 0.2)',
+              pointBackgroundColor: '#00E676',
+              borderWidth: 2
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: {
+            r: {
+              min: 30,
+              max: 100,
+              grid: { color: '#262630' },
+              angleLines: { color: '#262630' },
+              ticks: { display: false }
+            }
+          },
+          plugins: {
+            legend: { position: 'top', labels: { usePointStyle: true } }
+          }
+        }
+      });
+    }
+
+    // ==================== INJURIES & UPCOMING ====================
+    function renderInjuriesAndFixtures() {
+      document.getElementById('injuryList').innerHTML = injuriesData.map(i => `
+        <div class="bg-surfaceElevated border border-borderDark rounded-xl p-4">
+          <div class="flex items-center justify-between gap-2 mb-1">
+            <div>
+              <h4 class="font-bold text-sm text-white">${i.name}</h4>
+              <p class="text-xs text-zinc-400">${i.club} • ${i.type}</p>
+            </div>
+            <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold border ${i.status === 'Doubtful' ? 'bg-amberWarn/15 text-amberWarn border-amberWarn/30' : 'bg-arsenal/15 text-arsenalBright border-arsenal/30'}">${i.status}</span>
+          </div>
+          <div class="flex justify-between text-[11px] text-zinc-400 mt-3 mb-1">
+            <span>Recovery Progress</span>
+            <span class="font-mono text-zinc-200">ETA: ${i.eta} (${i.progress}%)</span>
+          </div>
+          <div class="w-full h-1.5 bg-obsidian rounded-full overflow-hidden">
+            <div class="h-full ${i.progress >= 80 ? 'bg-emeraldPulse' : i.progress >= 55 ? 'bg-amberWarn' : 'bg-arsenal'} rounded-full" style="width: ${i.progress}%"></div>
+          </div>
+        </div>
+      `).join('');
+
+      document.getElementById('upcomingFixtures').innerHTML = upcomingData.map(u => `
+        <div class="flex items-center justify-between gap-3 bg-surfaceElevated border border-borderDark rounded-xl p-4 hover:border-zinc-600 transition">
+          <div>
+            <p class="font-bold text-sm text-white">
+              <span class="${u.home === 'Arsenal' ? 'text-arsenalBright' : ''}">${u.home}</span>
+              <span class="text-zinc-500 mx-1.5">vs</span>
+              <span class="${u.away === 'Arsenal' ? 'text-arsenalBright' : ''}">${u.away}</span>
+            </p>
+            <p class="text-xs text-zinc-400 mt-0.5">${u.comp}</p>
+          </div>
+          <span class="text-xs font-mono text-zinc-300 bg-obsidian border border-borderDark px-2.5 py-1 rounded-lg whitespace-nowrap">${u.date}</span>
+        </div>
+      `).join('');
+    }
+
+    // ==================== NAVIGATION & EVENTS ====================
+    function switchTab(tabName) {
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+      const target = document.getElementById(`tab-${tabName}`);
+      if (target) target.classList.remove('hidden');
+
+      document.querySelectorAll('.nav-tab').forEach(btn => {
+        if (btn.dataset.tab === tabName) {
+          btn.className = 'nav-tab px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition whitespace-nowrap bg-arsenal text-white shadow-sm';
+        } else {
+          btn.className = 'nav-tab px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition whitespace-nowrap text-zinc-400 hover:text-white';
+        }
+      });
+    }
+
+    document.querySelectorAll('.nav-tab').forEach(btn => {
+      btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+    });
+
+    document.getElementById('spotlightCompareBtn').addEventListener('click', () => {
+      document.getElementById('h2hPlayerA').value = 'saka';
+      document.getElementById('h2hPlayerB').value = 'salah';
+      renderH2H();
+      switchTab('h2h');
+    });
+
+    // xG Filter Buttons
+    document.querySelectorAll('.xg-filter-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const key = btn.dataset.xgFilter;
+        document.querySelectorAll('.xg-filter-btn').forEach(b => {
+          b.className = 'xg-filter-btn px-2.5 py-1 rounded-md text-xs font-medium text-zinc-400 hover:text-white transition';
+        });
+        btn.className = 'xg-filter-btn px-2.5 py-1 rounded-md text-xs font-medium bg-arsenal text-white transition';
+
+        xgChartInstance.data.datasets[0].data = xgSeries[key].actual;
+        xgChartInstance.data.datasets[1].data = xgSeries[key].xg;
+        xgChartInstance.update();
+      });
+    });
+
+    // Sorting & Filtering
+    document.querySelectorAll('th.sortable').forEach(th => {
+      th.addEventListener('click', () => {
+        const key = th.dataset.sort;
+        if (currentSort.key === key) {
+          currentSort.dir = currentSort.dir === 'asc' ? 'desc' : 'asc';
+        } else {
+          currentSort = { key, dir: 'desc' };
+        }
+        renderPlayersTable();
+      });
+    });
+
+    document.getElementById('playerSearch').addEventListener('input', renderPlayersTable);
+    document.getElementById('clubFilter').addEventListener('change', renderPlayersTable);
+    document.getElementById('globalSearch').addEventListener('input', (e) => {
+      document.getElementById('playerSearch').value = e.target.value;
+      renderPlayersTable();
+      if (e.target.value.trim().length > 0) {
+        switchTab('players');
+      }
+    });
+
+    // Boot
+    window.addEventListener('DOMContentLoaded', () => {
+      renderMatchTicker();
+      renderPlayersTable();
+      initCharts();
+      initH2H();
+      renderInjuriesAndFixtures();
+    });
+  </script>
+</body>
+</html>
